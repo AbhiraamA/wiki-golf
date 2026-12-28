@@ -34,7 +34,13 @@ export type View = 'home' | 'archive' | 'stats' | 'privacy';
 const VIEWS: readonly View[] = ['archive', 'stats', 'privacy'];
 
 /** Server refusals that mean "this link can't be played", as opposed to a connection problem. */
-const DEAD_LINK = new Set(['unknown_link', 'link_not_on_page', 'impossible_shot', 'no_page']);
+const DEAD_LINK = new Set([
+  'unknown_link',
+  'link_not_on_page',
+  'impossible_shot',
+  'page_unavailable',
+  'no_page',
+]);
 
 export class Game {
   date = localDate();

@@ -1,5 +1,5 @@
 import { applyD1Migrations, env, SELF } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedFixture } from './fixture';
 
 // Today's date (UTC) so the hole is current and the first round is ranked.
@@ -24,6 +24,28 @@ async function post(path: string, body: unknown, cookie: string): Promise<Respon
     body: JSON.stringify(body),
   });
 }
+
+describe('a page deleted since the snapshot', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('refuses the shot, charges nothing, and leaves the round playable', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('gone', { status: 404 }));
+    const start = await post('/api/rounds', { date: DATE }, '');
+    const cookie = cookieFrom(start);
+    const { roundId } = await start.json<{ roundId: string }>();
+    const shots = `/api/rounds/${roundId}/shots`;
+
+    const gone = await post(shots, { shotNo: 1, fromIdx: 0, linkTitle: 'Gone' }, cookie);
+    expect(gone.status).toBe(422);
+    expect((await gone.json<{ error: string }>()).error).toBe('page_unavailable');
+
+    const next = await post(shots, { shotNo: 1, fromIdx: 0, linkTitle: 'Mid' }, cookie);
+    expect(next.status).toBe(200);
+    const body = await next.json<{ strokes: number; html: string }>();
+    expect(body.strokes).toBe(1);
+    expect(body.html).toContain('href="./Target"');
+  });
+});
 
 describe('full round through the API', () => {
   it('plays a hole: bunker, mulligan, caddie, holing; rejects fakes; second round is practice', async () => {

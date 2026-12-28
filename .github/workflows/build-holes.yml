@@ -9,11 +9,11 @@ on:
         options: [simplewiki, enwiki]
         default: simplewiki
       days:
-        description: Number of days of holes
+        description: How many days ahead to keep filled
         type: number
-        default: 30
+        default: 45
       start:
-        description: First date (YYYY-MM-DD), or "auto" for the day after the last hole
+        description: First date (YYYY-MM-DD), or "auto" to fill every gap from today
         type: string
         default: auto
       dump_date:
@@ -29,8 +29,9 @@ on:
         type: boolean
         default: false
   schedule:
-    # Monthly, a few days after the 1st-of-month dumps usually finish.
-    - cron: '0 6 5 * *'
+    # Weekly. Each run fills only the missing dates in the next 45 days, so one failed run is
+    # repaired by the next with weeks to spare.
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -45,7 +46,7 @@ jobs:
     timeout-minutes: 350
     env:
       WIKI: ${{ inputs.wiki || vars.HOLES_WIKI || 'simplewiki' }}
-      DAYS: ${{ inputs.days || 30 }}
+      DAYS: ${{ inputs.days || 45 }}
       START: ${{ inputs.start || 'auto' }}
       DUMP_DATE: ${{ inputs.dump_date }}
       UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload }}

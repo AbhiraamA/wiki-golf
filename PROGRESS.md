@@ -235,6 +235,27 @@ directs (blocklist → title patterns → Wikidata claims → short-description 
   Wikidata class, so they're caught by the blocklist + the `check`/`show` review step, not
   automatically. Start-side enforcement is offline (blocklist + title patterns) only.
 
+## Play-experience redesign and build reliability (2026-12-28)
+
+**UI** (supersedes parts of `design/mock.html`; owner asked for a clearer, more animated game):
+
+- The course bar is a live scene: one post per link, a golfer who winds up on tap and swings when the
+  answer arrives, and a ball that flies to its new lie. The tee shot covers the first load.
+- Each shot is explained in words ("Bunker. Farther away. 5 links to go.").
+- Undo (mulligan) and Hint (caddie) sit in the dock; Hint confirms its cost first. The bag is gone.
+- The pixel font is for the wordmark, result word and sheet titles only: its C reads as O.
+- Rounds are saved in the browser, so a refresh or leaving no longer forfeits the ranked round.
+- Red links and self links are plain text. Links in lists, tables and captions are all reachable.
+
+**Outage:** no holes from 2026-12-19. The 5 December build crashed on a page deleted since the dump
+(HTTP 404) and lost the 22 holes it had found. Now:
+
+- Deleted pages are routed around, and one failed date no longer loses the rest.
+- `--start auto` fills every missing date from today. The build runs weekly and keeps 45 days filled.
+- `runway` command plus `hole-runway.yml`: a daily alert below 7 days of approved holes.
+- The Worker refuses a shot on to a page it can't fetch, before recording it, so rounds can't jam.
+- Starts need at least 8 links (one December hole opened on a page with a single playable link).
+
 ## Open questions for the owner
 
 | Question                                        | Answer                                                                                      |

@@ -2,6 +2,7 @@
 
 Graph (distances to the target, idx 2 = Target):
   0 Start (d2) -> Mid, Far      1 Mid (d1) -> Target
+  4 Gone (d1): its article can't be fetched (deleted since the snapshot)
   2 Target (d0)                 3 Far (d3) -> Start   (a bunker from Start)
 */
 import { titleShard } from '@wiki-golf/shared';
@@ -10,12 +11,13 @@ import { env } from 'cloudflare:test';
 export const SNAP = 'simplewiki-test';
 export const SHARDS = 4;
 export const PAGES: [title: string, revId: number, links: string[]][] = [
-  ['Start', 1000, ['Mid', 'Far']],
+  ['Start', 1000, ['Mid', 'Far', 'Gone']],
   ['Mid', 1001, ['Target']],
   ['Target', 1002, []],
   ['Far', 1003, ['Start']],
+  ['Gone', 1004, []],
 ];
-export const DISTANCES = Uint8Array.from([2, 1, 0, 3]);
+export const DISTANCES = Uint8Array.from([2, 1, 0, 3, 1]);
 
 function parsoid(links: string[]): string {
   const body = links.map((t) => `<a rel="mw:WikiLink" href="./${t}">${t}</a>`).join(' and ');
@@ -49,7 +51,8 @@ export async function seedFixture(date: string): Promise<void> {
     JSON.stringify(PAGES.map(([title, revId]) => [title, revId])),
   );
   // HTML for each pinned revision.
-  for (const [, revId, links] of PAGES) {
+  for (const [title, revId, links] of PAGES) {
+    if (title === 'Gone') continue;
     await bucket.put(`html/simplewiki/${revId}.html`, parsoid(links));
   }
   // Hole + distances.

@@ -15,6 +15,18 @@ _ANCHOR_RE = re.compile(r"<a\s[^>]*>", re.I)
 _HREF_RE = re.compile(r'href="\./([^"]+)"')
 
 
+class RevisionGone(Exception):
+    """Wikipedia no longer serves this revision (its page was deleted after the dump was taken)."""
+
+
+class PageGone(Exception):
+    """A page on the route is gone. Carries its article index; no title, as build logs are public."""
+
+    def __init__(self, idx: int) -> None:
+        super().__init__("a page on the route no longer exists")
+        self.idx = idx
+
+
 def revision_url(lang: str, rev_id: int) -> str:
     return f"https://{lang}.wikipedia.org/w/rest.php/v1/revision/{rev_id}/html"
 
@@ -24,7 +36,12 @@ def html_fetcher(session: requests.Session, lang: str) -> Callable[[int], str]:
 
     def fetch(rev_id: int) -> str:
         if rev_id not in cache:
-            cache[rev_id] = net.get(session, revision_url(lang, rev_id)).text
+            try:
+                cache[rev_id] = net.get(session, revision_url(lang, rev_id)).text
+            except requests.HTTPError as err:
+                if err.response is not None and err.response.status_code in (404, 410):
+                    raise RevisionGone from None
+                raise
         return cache[rev_id]
 
     return fetch
@@ -63,8 +80,19 @@ def first_broken_edge(
     title_to_idx: dict[str, int],
     fetch: Callable[[int], str],
 ) -> tuple[int, int] | None:
-    """Return the first (u, v) on the route whose link is missing from u's HTML, or None."""
+    """Return the first (u, v) on the route whose link is missing from u's HTML, or None.
+
+    Raises PageGone if any page on the route, the target included, can no longer be fetched.
+    """
+
+    def page(u: int) -> str:
+        try:
+            return fetch(int(rev_ids[u]))
+        except RevisionGone:
+            raise PageGone(u) from None
+
     for u, v in zip(route, route[1:], strict=False):
-        if v not in linked_indices(fetch(int(rev_ids[u])), title_to_idx):
+        if v not in linked_indices(page(u), title_to_idx):
             return (u, v)
+    page(route[-1])
     return None

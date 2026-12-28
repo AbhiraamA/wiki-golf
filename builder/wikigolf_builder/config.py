@@ -42,13 +42,15 @@ class PickSettings:
     links (a navbox-proof fame signal, unlike raw inlinks) AND drawing at least `min_target_views`
     monthly pageviews on English Wikipedia for the same title (Simple English's own traffic is too
     small to rank by). A start only needs to be readable: not a stub, list, year/date, music page
-    or "X at the Olympics" page (see exclude.py). Difficulty comes from distance (plan.md section
+    or "X at the Olympics" page (see exclude.py), with at least `min_start_links` links to choose
+    from. Difficulty comes from distance (plan.md section
     1), not from obscurity.
     """
 
     target_langlink_fraction: float = 0.05  # targets: top 5% of articles by interlanguage links
     min_target_views: int = 30000  # targets: at least this many enwiki pageviews last month
     min_page_len: int = 2000  # below this a page counts as a stub (start/target excluded)
+    min_start_links: int = 8  # starts: at least this many links, so the first shot is a choice
     candidates_per_day: int = 60
     starts_per_target: int = 12
     target_repeat_window_days: int = 365  # a target can't return for a year (the memorable role)

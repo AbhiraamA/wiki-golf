@@ -20,7 +20,7 @@ from .bfs import distances_to
 from .config import HOLE_EPOCH, MAX_DISTANCE, PAR_RANGES, PickSettings
 from .graph import Graph
 from .themes import Theme
-from .verify import first_broken_edge
+from .verify import PageGone, first_broken_edge
 
 
 @dataclass
@@ -136,9 +136,10 @@ class Picker:
         self.langlink_thresh = fame_threshold(g.langlinks, settings.target_langlink_fraction)
         self.target_ok = ~excluded & (g.langlinks >= self.langlink_thresh)
         # Starts only need to be readable: the light `excluded` filter (stub/list/year/music/
-        # Olympics) is the whole bar, with no fame requirement.
-        self.start_ok = ~excluded
+        # Olympics), plus enough links that the opening shot is a real choice. No fame requirement.
+        self.start_ok = ~excluded & (np.diff(g.fwd_off) >= settings.min_start_links)
         self.removed_edges: list[tuple[int, int]] = []
+        self.removed_pages = 0
 
     def fame_summary(self) -> str:
         views = (
@@ -211,16 +212,25 @@ class Picker:
                 return found[0], t, dist, found[1]
         return None
 
-    def _verify(self, route: list[int]) -> tuple[int, int] | None:
+    def _route_ok(self, route: list[int], date: str) -> bool:
+        """Check a route against the live HTML. On a problem, fix the graph so a retry avoids it."""
         if self.fetch_html is None:
-            return None
-        return first_broken_edge(route, self.g.rev_ids, self.g.title_to_idx, self.fetch_html)
-
-    def _drop(self, broken: tuple[int, int], date: str) -> None:
+            return True
         # No titles in the log: build output is public (see render_summary).
+        try:
+            broken = first_broken_edge(route, self.g.rev_ids, self.g.title_to_idx, self.fetch_html)
+        except PageGone as gone:
+            self.log(f"  {date}: a page on the route no longer exists; dropped, retrying")
+            self.start_ok[gone.idx] = self.target_ok[gone.idx] = False
+            self.g.remove_page(gone.idx)
+            self.removed_pages += 1
+            return False
+        if broken is None:
+            return True
         self.log(f"  {date}: a route link was missing from the page HTML; dropped, retrying")
         self.g.remove_edge(*broken)
         self.removed_edges.append(broken)
+        return False
 
     def _finish(self, date, d, start, target, dist, route, badge) -> Hole:
         self.history.add(date, self.g.titles[start], self.g.titles[target])
@@ -259,10 +269,8 @@ class Picker:
                 return None
             start, target, dist, used_d = cand
             route = shortest_route(self.g, start, dist)
-            broken = self._verify(route)
-            if broken is None:
+            if self._route_ok(route, date):
                 return self._finish(date, used_d, start, target, dist, route, None)
-            self._drop(broken, date)
         return None
 
     def pick_themed(self, date: str, theme: Theme) -> Hole | None:
@@ -294,10 +302,8 @@ class Picker:
             if used_d != d0:
                 self.log(f"{date}: widened themed hole to par {used_d + 1} to fit a start")
             route = shortest_route(self.g, start, dist)
-            broken = self._verify(route)
-            if broken is None:
+            if self._route_ok(route, date):
                 return self._finish(date, used_d, start, target, dist, route, badge)
-            self._drop(broken, date)
         return None
 
 

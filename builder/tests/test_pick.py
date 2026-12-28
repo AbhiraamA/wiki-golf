@@ -13,12 +13,13 @@ from wikigolf_builder.pick import (
     shortest_route,
 )
 from wikigolf_builder.themes import Badge, Theme
-from wikigolf_builder.verify import link_titles, linked_indices
+from wikigolf_builder.verify import RevisionGone, html_fetcher, link_titles, linked_indices
 
 # Fame filter effectively off (top 100% by langlinks) so the 20-node fixture yields holes.
 OPEN = PickSettings(
     target_langlink_fraction=1.0,
     min_page_len=100,
+    min_start_links=0,
     candidates_per_day=20,
     starts_per_target=20,
     max_verify_attempts=6,
@@ -82,7 +83,9 @@ def test_fame_threshold_selects_top_fraction():
 
 def test_fame_filter_targets_by_langlinks_starts_light(graph):
     # Targets are the most inter-linked articles; starts only have to be readable (not excluded).
-    p = picker(graph, PickSettings(target_langlink_fraction=0.10, min_page_len=100))
+    p = picker(
+        graph, PickSettings(target_langlink_fraction=0.10, min_page_len=100, min_start_links=0)
+    )
     assert p.target_ok[idx(graph, "Moon")]  # 7 interlanguage links
     assert not p.target_ok[idx(graph, "Squid")]  # only 1
     ex = excluded_mask(graph.titles, graph.disambig, graph.page_len, 100, set())
@@ -202,7 +205,7 @@ def theme(targets, badge=("Apollo", "🚀")):
 
 def test_pick_themed_uses_chosen_target_with_badge(graph):
     # Apollo 11 is not famous enough to be a regular target here, but a theme pins it anyway.
-    tight = PickSettings(target_langlink_fraction=0.03, min_page_len=100)
+    tight = PickSettings(target_langlink_fraction=0.03, min_page_len=100, min_start_links=0)
     p = picker(graph, tight, fetch=fake_fetch(graph))
     assert not p.target_ok[idx(graph, "Apollo_11")]  # fame filter would exclude it
     hole = p.pick_themed("2026-12-07", theme(["Apollo 11"]))
@@ -249,3 +252,52 @@ def test_pick_themed_ignores_sensitivity(graph):
     hole = p.pick_themed("2026-12-07", theme(["Apollo 11"]))
     assert hole is not None and hole.target == idx(graph, "Apollo_11")
     assert p.sensitive_dropped == 0
+
+
+def test_starts_need_enough_links(graph):
+    p = picker(
+        graph, PickSettings(target_langlink_fraction=1.0, min_page_len=100, min_start_links=3)
+    )
+    degree = [len(graph.out_links(i)) for i in range(graph.n)]
+    assert p.start_ok.any()
+    assert all(degree[i] >= 3 for i in np.flatnonzero(p.start_ok))
+
+
+def test_deleted_pages_are_avoided_wherever_they_sit(graph, source):
+    """A page deleted since the dump (HTTP 404) is routed around instead of failing the build."""
+    from wikigolf_builder.graph import build_graph
+
+    date = "2026-12-07"
+    route = picker(graph, fetch=fake_fetch(graph)).pick(date).route
+    for gone in route:  # start, middle and target in turn
+        g = build_graph(source, log=lambda *_: None)
+        live = fake_fetch(g)
+
+        def fetch(rev_id, live=live, rev=int(g.rev_ids[gone])):
+            if rev_id == rev:
+                raise RevisionGone
+            return live(rev_id)
+
+        p = picker(g, fetch=fetch)
+        hole = p.pick(date)
+        assert p.removed_pages == 1
+        assert hole is None or gone not in hole.route
+
+
+def test_html_fetcher_only_treats_missing_pages_as_gone():
+    import pytest
+    import requests
+
+    class Session:
+        def __init__(self, status):
+            self.status = status
+
+        def get(self, url, **_):
+            r = requests.Response()
+            r.status_code = self.status
+            return r
+
+    with pytest.raises(RevisionGone):
+        html_fetcher(Session(404), "simple")(1)
+    with pytest.raises(requests.HTTPError):
+        html_fetcher(Session(400), "simple")(1)

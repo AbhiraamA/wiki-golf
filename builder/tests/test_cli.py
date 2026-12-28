@@ -3,12 +3,14 @@ import json
 import numpy as np
 
 from conftest import FIXTURES
+from wikigolf_builder import cli
 from wikigolf_builder.cli import main
 from wikigolf_builder.fnv import title_shard
 
 PICK = [
     "target_langlink_fraction=1.0",
     "min_page_len=100",
+    "min_start_links=0",
     "candidates_per_day=20",
     "starts_per_target=20",
 ]
@@ -106,3 +108,28 @@ def test_build_applies_themed_day(tmp_path):
     assert hole["target"]["title"] == "Apollo_11"
     # The local wikibase-shortdesc flows into the hole file (no network for --dumps-dir builds).
     assert hole["target"]["shortDesc"] == "First crewed Moon landing, 1969"
+
+
+def test_one_failed_date_keeps_the_others(tmp_path, monkeypatch, capsys):
+    pick = cli.Picker.pick
+
+    def flaky(self, date):
+        if date == "2026-12-08":
+            raise RuntimeError("GET https://example.org/Secret_Page failed")
+        return pick(self, date)
+
+    monkeypatch.setattr(cli.Picker, "pick", flaky)
+    assert run(tmp_path, "--days", "3") == 1  # still a red build, so it gets noticed
+    index = json.loads((tmp_path / "simplewiki" / "holes" / "index.json").read_text())
+    assert [e["date"] for e in index["holes"]] == ["2026-12-07", "2026-12-09"]
+    out = capsys.readouterr().out
+    assert "2026-12-08: failed (RuntimeError)" in out and "Secret_Page" not in out
+
+
+def test_auto_fills_gaps_from_today(monkeypatch):
+    import datetime as dt
+
+    monkeypatch.setattr(cli, "utc_today", lambda: dt.date(2026, 12, 28))
+    index = {"holes": [{"date": "2026-12-18"}, {"date": "2026-12-29"}, {"date": "2026-12-31"}]}
+    assert cli.dates_to_build("auto", 5, index) == ["2026-12-28", "2026-12-30", "2027-01-01"]
+    assert cli.dates_to_build("2026-12-18", 2, index) == ["2026-12-19"]
