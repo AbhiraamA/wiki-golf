@@ -9,6 +9,7 @@ from wikigolf_builder.pick import (
     Picker,
     _widen,
     difficulty_from_distance,
+    fallback_pars,
     fame_threshold,
     shortest_route,
 )
@@ -301,3 +302,19 @@ def test_html_fetcher_only_treats_missing_pages_as_gone():
         html_fetcher(Session(404), "simple")(1)
     with pytest.raises(requests.HTTPError):
         html_fetcher(Session(400), "simple")(1)
+
+
+def test_a_scarce_par_falls_back_instead_of_leaving_a_gap(graph):
+    sunday = "2027-01-24"
+    assert sorted(fallback_pars(sunday)) == [5, 6, 7]
+    p = picker(graph, fetch=fake_fetch(graph))
+    tried = []
+    real = p._one_candidate
+
+    def scarce(targets, dist_list, date, rng):
+        tried.append(dist_list[0] + 1)
+        return real(targets, [2], date, rng) if len(tried) == 3 else None
+
+    p._one_candidate = scarce
+    assert p.pick(sunday) is not None
+    assert tried == fallback_pars(sunday)

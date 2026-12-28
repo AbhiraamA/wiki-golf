@@ -251,6 +251,7 @@ directs (blocklist → title patterns → Wikidata claims → short-description 
 (HTTP 404) and lost the 22 holes it had found. Now:
 
 - Deleted pages are routed around, and one failed date no longer loses the rest.
+- If no hole exists at a day's drawn par, the builder tries the rest of the day's range, then one lower.
 - `--start auto` fills every missing date from today. The build runs weekly and keeps 45 days filled.
 - `runway` command plus `hole-runway.yml`: a daily alert below 7 days of approved holes.
 - The Worker refuses a shot on to a page it can't fetch, before recording it, so rounds can't jam.

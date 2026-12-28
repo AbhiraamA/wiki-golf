@@ -84,6 +84,18 @@ def par_for(date: str) -> int:
     return random.Random(date).randint(lo, hi)
 
 
+def fallback_pars(date: str) -> list[int]:
+    """Pars to try in order: the day's drawn par, the rest of its range, then one easier.
+
+    Long holes are scarce: few well-linked starts sit 6 clicks from a famous target. A slightly
+    shorter hole beats a day with none, and retrying the same dump would fail the same way.
+    """
+    lo, hi = PAR_RANGES[dt.date.fromisoformat(date).weekday()]
+    drawn = par_for(date)
+    rest = [p for p in range(hi, lo - 1, -1) if p != drawn]
+    return [drawn, *rest, lo - 1]
+
+
 def hole_number(date: str, epoch: str = HOLE_EPOCH) -> int:
     return (dt.date.fromisoformat(date) - dt.date.fromisoformat(epoch)).days + 1
 
@@ -255,16 +267,19 @@ class Picker:
         return idx
 
     def pick(self, date: str) -> Hole | None:
-        """A regular hole: famous target, well-known start, at the day's par."""
-        par = par_for(date)
-        d = par - 1
+        """A regular hole: famous target, readable start, at the day's par if one exists."""
         rng = random.Random(f"{date}|{self.g.snap}")
         cands = [int(i) for i in np.flatnonzero(self.target_ok) if self._fresh_target(int(i), date)]
         rng.shuffle(cands)
         # The pageview floor needs a network call each, so apply it only to the day's shortlist.
         cands = [i for i in cands[: self.s.candidates_per_day] if self._famous_enough(i)]
+        pars = fallback_pars(date)
         for _ in range(self.s.max_verify_attempts):
-            cand = self._one_candidate(cands, [d], date, rng)
+            cand = self._one_candidate(cands, [pars[0] - 1], date, rng)
+            while cand is None and len(pars) > 1:
+                pars.pop(0)
+                self.log(f"{date}: no hole at the drawn par; trying par {pars[0]}")
+                cand = self._one_candidate(cands, [pars[0] - 1], date, rng)
             if cand is None:
                 return None
             start, target, dist, used_d = cand
