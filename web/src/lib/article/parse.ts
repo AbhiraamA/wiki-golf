@@ -2,7 +2,10 @@
 
 The input is parsed in an inert document (DOMParser), so no scripts run and no resources load.
 We keep only namespace-0 wiki links and plain text; references, edit links, hatnotes, images,
-infobox/navbox chrome and math are dropped (infobox/navbox links are surfaced separately).
+infobox/navbox chrome and math are dropped. Links that sat in dropped parts (infobox, tables,
+captions, hatnotes) are still surfaced as lists, because the shortest route may run through them.
+Red links (pages that don't exist) and links back to the same page are plain text: they can't be
+played.
 */
 
 import type { ArticleModel, Node, Section } from './types';
@@ -57,15 +60,19 @@ function parseTitle(href: string): string | null {
   }
   title = title.replace(/ /g, '_');
   if (!title) return null;
-  const firstWord = title.split('_')[0] ?? '';
-  const nsCandidate = firstWord.includes(':') ? firstWord.split(':')[0] : '';
-  if (nsCandidate && NS_PREFIXES.has(nsCandidate.toLowerCase())) return null;
+  const colon = title.indexOf(':');
+  if (colon > 0) {
+    const ns = title.slice(0, colon).toLowerCase();
+    if (NS_PREFIXES.has(ns) || ns.endsWith('_talk')) return null;
+  }
   return title;
 }
 
 function isWikiLink(el: Element): boolean {
   const rel = el.getAttribute('rel') ?? '';
-  return rel.includes('mw:WikiLink') && !rel.includes('Interwiki');
+  if (!rel.includes('mw:WikiLink') || rel.includes('Interwiki')) return false;
+  if (el.classList.contains('new') || el.classList.contains('selflink')) return false;
+  return !(el.getAttribute('href') ?? '').includes('redlink=1');
 }
 
 /** Flatten an element's inline content into text/link nodes, coalescing adjacent text. */
@@ -111,9 +118,19 @@ function tidy(nodes: Node[]): Node[] {
 
 function paragraphs(scope: Element): Node[][] {
   const out: Node[][] = [];
-  for (const p of Array.from(scope.querySelectorAll(':scope > p'))) {
-    const nodes = tidy(inlineNodes(p));
-    if (nodes.some((n) => ('t' in n ? n.t.trim() : true))) out.push(nodes);
+  const blocks = scope.querySelectorAll(
+    ':scope > p, :scope > blockquote, :scope > ul > li, :scope > ol > li, :scope > dl > *, ' +
+      ':scope > div:not([class]) > ul > li, :scope > .div-col > ul > li',
+  );
+  for (const el of Array.from(blocks)) {
+    const nodes = tidy(inlineNodes(el));
+    if (!nodes.some((n) => ('t' in n ? n.t.trim() : true))) continue;
+    if (el.tagName === 'LI') {
+      const first = nodes[0];
+      if (first && 't' in first) first.t = `• ${first.t}`;
+      else nodes.unshift({ t: '• ' });
+    }
+    out.push(nodes);
   }
   return out;
 }
@@ -146,11 +163,14 @@ export function parseArticle(html: string, title: string): ArticleModel {
 
   const description = doc.querySelector('.shortdescription')?.textContent?.trim() || null;
 
+  // Every link on the page, before anything is dropped, so none can go missing from the card.
+  const everyLink = linksIn(root);
+
   // Pull infobox/navbox links out before dropping the chrome.
   const quickFacts = dedupe(
     Array.from(root.querySelectorAll('table.infobox, .infobox')).flatMap((t) => linksIn(t)),
   );
-  const moreLinks = dedupe(
+  const boxLinks = dedupe(
     Array.from(root.querySelectorAll('.navbox, .vertical-navbox, .sidebar')).flatMap((t) =>
       linksIn(t),
     ),
@@ -179,7 +199,7 @@ export function parseArticle(html: string, title: string): ArticleModel {
     lead = paragraphs(root);
   }
 
-  const allLinks = dedupe([
+  const inText = [
     ...lead.flatMap((p) =>
       p.filter((n): n is { l: string; s: string } => 'l' in n).map((n) => n.l),
     ),
@@ -188,9 +208,10 @@ export function parseArticle(html: string, title: string): ArticleModel {
         p.filter((n): n is { l: string; s: string } => 'l' in n).map((n) => n.l),
       ),
     ),
-    ...quickFacts,
-    ...moreLinks,
-  ]);
+  ];
+  const shown = new Set([...inText, ...quickFacts]);
+  const moreLinks = dedupe([...boxLinks, ...everyLink]).filter((t) => !shown.has(t) && t !== title);
+  const allLinks = dedupe([...inText, ...quickFacts, ...moreLinks]);
 
   return { title, description, lead, sections, quickFacts, moreLinks, allLinks };
 }

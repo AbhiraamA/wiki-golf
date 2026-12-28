@@ -63,7 +63,7 @@
         <span class="num">{me?.gamesPlayed ?? 0}</span><span class="lbl">Games played</span>
       </div>
       <div class="stat" role="listitem">
-        <span class="num">{toParText(s.avgToPar)}</span><span class="lbl">Avg vs par</span>
+        <span class="num">{toParText(s.avgToPar)}</span><span class="lbl">Average vs par</span>
       </div>
     </div>
 
@@ -89,7 +89,9 @@
     </p>
     {#if code}
       <p class="code" aria-live="polite">{code}</p>
-      <p class="muted small">Write it down — it’s shown only once and replaces any earlier code.</p>
+      <p class="muted small">
+        Write it down. It’s shown only once, and it replaces any earlier code.
+      </p>
     {:else}
       <button class="btn-ghost wide" type="button" disabled={making} onclick={makeCode}>
         {making ? 'Creating…' : 'Create a backup code'}
@@ -108,6 +110,7 @@
       <label class="sr-only" for="restore-code">Backup code</label>
       <input
         id="restore-code"
+        name="restore-code"
         type="text"
         placeholder="maple-fox-orbit-9"
         autocomplete="off"
@@ -116,10 +119,12 @@
         bind:value={restoreInput}
       />
       <button class="btn-ghost" type="submit" disabled={restoring}>
-        {restoring ? '…' : 'Restore'}
+        {restoring ? 'Restoring…' : 'Restore'}
       </button>
     </form>
-    {#if restoreMsg}<p class="msg" class:bad={!restoreOk} class:ok={restoreOk}>{restoreMsg}</p>{/if}
+    {#if restoreMsg}<p class="msg" role="status" class:bad={!restoreOk} class:ok={restoreOk}>
+        {restoreMsg}
+      </p>{/if}
   </div>
 </section>
 
@@ -146,7 +151,7 @@
     border: 2px solid var(--outline);
   }
   .stat .num {
-    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
     font-size: 30px;
     font-weight: 700;
     line-height: 1;
@@ -157,7 +162,6 @@
   }
   h2 {
     margin: 18px 0 2px;
-    font-family: var(--font-display);
     font-size: 18px;
     font-weight: 700;
   }
@@ -185,7 +189,7 @@
   }
   .week .day {
     flex: none;
-    width: 3.2em;
+    width: 6em;
     font-weight: 700;
   }
   .week .word {
@@ -220,7 +224,7 @@
     font-size: 14px;
   }
   .msg.bad {
-    color: var(--flag);
+    color: #ffb3a3;
   }
   .msg.ok {
     color: var(--green);

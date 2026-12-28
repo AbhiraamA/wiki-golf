@@ -46,6 +46,11 @@ body {
 button,
 input {
   font: inherit;
+  touch-action: manipulation;
+}
+a,
+button {
+  -webkit-tap-highlight-color: rgba(246, 215, 122, 0.35);
 }
 :focus-visible {
   outline: 3px solid var(--sand);
@@ -77,15 +82,21 @@ svg.px {
   border: 0;
   background: var(--flag);
   color: var(--flag-ink);
-  font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: 2px;
-  text-shadow: 2px 2px 0 #7a2213;
   cursor: pointer;
   box-shadow:
     var(--frame),
     inset 0 -5px 0 0 var(--flag-dark);
+}
+.btn-primary:hover {
+  background: #d93b23;
+}
+.btn-primary:disabled {
+  cursor: progress;
+}
+.btn-ghost.on-paper {
+  color: var(--ink);
 }
 .btn-primary:active {
   transform: translateY(2px);
@@ -150,15 +161,6 @@ svg.px {
     opacity: 1;
   }
 }
-@keyframes fadeIn {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -205,130 +207,6 @@ svg.px {
   width: 100%;
 }
 
-.course-head {
-  padding: 12px 16px 10px;
-  background-color: var(--grass);
-  background-image: repeating-conic-gradient(var(--grass-dot) 0% 25%, transparent 0% 50%);
-  background-size: 8px 8px;
-  box-shadow: 0 4px 0 0 var(--shadow);
-  /* Sticky so the ball/par strip stays in view while the article scrolls natively (no inner
-     scroll container — the page uses the browser's own scrollbar). */
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-.course-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  text-shadow: 1px 1px 0 var(--shadow);
-}
-.course-meta .left {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.practice-chip {
-  padding: 3px 6px 2px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-.course {
-  position: relative;
-  height: 80px;
-  margin-top: 4px;
-}
-.course .band {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 48px;
-  height: 12px;
-  background: var(--fairway);
-}
-.course .greenpatch {
-  position: absolute;
-  right: 0;
-  top: 42px;
-  width: 64px;
-  height: 24px;
-  background: var(--green);
-}
-.course .teebox {
-  position: absolute;
-  left: 0;
-  top: 44px;
-  width: 10px;
-  height: 20px;
-  background: var(--green);
-}
-.course .flag {
-  position: absolute;
-  right: 22px;
-  top: 20px;
-}
-.course .ball {
-  position: absolute;
-  left: calc(var(--ball, 2%) - 8px);
-  top: 46px;
-  transition: left 450ms steps(6, end);
-}
-.course .tag-wrap {
-  position: absolute;
-  top: 8px;
-  left: var(--tag, 14%);
-  transform: translateX(-50%);
-  transition: left 450ms steps(6, end);
-}
-.tag {
-  display: block;
-  padding: 5px 8px 4px;
-  white-space: nowrap;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 0 0 2px var(--shadow);
-}
-.tag[data-kind='fairway'] {
-  background: var(--fairway);
-}
-.tag[data-kind='rough'] {
-  background: var(--night);
-  color: var(--paper);
-}
-.tag[data-kind='bunker'] {
-  background: var(--sand);
-}
-.tag[data-kind='caddie'] {
-  background: var(--gold);
-}
-.course .end {
-  position: absolute;
-  bottom: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--paper);
-  text-shadow: 1px 1px 0 var(--shadow);
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.course .end.right {
-  right: 0;
-  text-align: right;
-}
-
 .play-body {
   flex: 1;
   min-height: 0;
@@ -346,10 +224,10 @@ svg.px {
 }
 .card h1 {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 600;
-  line-height: 1.1;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .card .desc {
@@ -367,6 +245,9 @@ svg.px {
 .card .body p {
   margin: 0 0 12px;
 }
+.card h1:focus {
+  outline: none;
+}
 .wlink {
   font-weight: 700;
   color: var(--ink);
@@ -375,27 +256,40 @@ svg.px {
   text-decoration-thickness: 3px;
   text-underline-offset: 4px;
   cursor: pointer;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
+  /* Taller tap area without moving the lines apart. */
+  padding: 6px 0;
 }
 .wlink:hover {
-  background: #e3edd3;
+  background: #d3e8b8;
 }
-.wlink.hint {
+.wlink:active,
+.chip:active,
+.result:active {
+  background: var(--green);
+}
+/* The caddie's pick. */
+.wlink.hint,
+.chip.hint,
+.result.hint {
   background: var(--gold);
-  text-decoration-color: #a97c1c;
-  padding: 0 2px;
+  text-decoration-color: var(--flag);
+  box-shadow: 0 0 0 3px var(--gold);
+  animation: beckon 500ms steps(2, end) 3;
+}
+@keyframes beckon {
+  50% {
+    box-shadow: 0 0 0 3px var(--flag);
+  }
 }
 /* Instant feedback: while a shot is in flight, the tapped link pulses and the rest dim, so the
    click registers visibly even before the next page arrives. */
 .wlink.loading,
-.chip.loading {
+.chip.loading,
+.result.loading {
   background: var(--gold);
   animation: pulse 900ms steps(2, start) infinite;
 }
-.wlink:disabled:not(.loading),
+.card.waiting .wlink:not(.loading),
 .chip:disabled:not(.loading) {
   opacity: 0.45;
 }
@@ -409,52 +303,48 @@ svg.px {
   }
 }
 
-/* Indeterminate top progress bar, shown while a request is in flight. */
-.progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  z-index: 40;
-  overflow: hidden;
-  pointer-events: none;
+.fold-head {
+  margin: 0;
+  border-top: 2px solid var(--paper-line);
 }
-.progress.on::after {
-  content: '';
-  display: block;
-  height: 100%;
-  width: 40%;
-  background: var(--flag);
-  animation: indet 1000ms linear infinite;
-}
-@keyframes indet {
-  0% {
-    transform: translateX(-110%);
-  }
-  100% {
-    transform: translateX(360%);
-  }
+.body + .fold-head {
+  margin-top: 8px;
 }
 .fold {
-  align-self: flex-start;
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
-  color: var(--link-text);
-  font-size: 15px;
+  color: var(--ink);
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
   text-align: left;
 }
-.section-body {
-  margin: 4px 0 8px;
+.fold:hover {
+  background: #ebdfb9;
 }
-.section-body h2 {
-  font-size: 16px;
-  margin: 8px 0 4px;
+.fold-name {
+  flex: 1;
+  min-width: 0;
+}
+.fold-count {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.fold-mark {
+  width: 16px;
+  font-size: 22px;
+  line-height: 1;
+  text-align: center;
+}
+.card .section-body {
+  margin: 0 0 8px;
 }
 .chips {
   display: flex;
@@ -477,54 +367,72 @@ svg.px {
   background: #e3edd3;
 }
 .attrib {
-  margin-top: auto;
-  padding-top: 16px;
-  font-size: 12px;
+  margin: 0;
+  padding-top: 18px;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--ink-soft);
 }
 .attrib a {
   color: var(--ink-soft);
 }
 
+.dock,
+.tools {
+  display: grid;
+  gap: 8px;
+}
 .dock {
-  display: flex;
-  gap: 12px;
-  padding: 16px 16px 24px;
-  /* Pinned to the bottom of the viewport so "Find a link" is always reachable as the page scrolls. */
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: auto;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  /* Pinned to the bottom of the viewport so help is always one tap away. */
   position: sticky;
   bottom: 0;
   z-index: 2;
   background: var(--night);
+  box-shadow: 0 -4px 0 0 var(--shadow);
 }
-.find-btn {
-  flex: 1;
-  height: 52px;
-  display: flex;
+.tool {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-content: center;
   align-items: center;
-  gap: 12px;
-  padding: 0 16px;
+  min-height: 54px;
+  padding: 6px 10px;
   border: 2px solid var(--outline);
   background: transparent;
-  color: var(--mist-light);
-  font-size: 16px;
-  font-weight: 700;
+  color: var(--paper);
   text-align: left;
   cursor: pointer;
 }
-.bag-btn {
-  width: 52px;
-  height: 52px;
-  border: 2px solid var(--outline);
-  padding: 0;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+.tool svg {
+  grid-row: 1 / 3;
 }
-.find-btn:hover,
-.bag-btn:hover {
-  border-color: var(--mist);
+.tool-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tool-note {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--mist);
+  white-space: nowrap;
+}
+.tool:hover:not(:disabled) {
+  border-color: var(--paper);
+  background: #1b4a35;
+}
+.tool:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.tool:disabled {
+  border-style: dashed;
+  color: var(--mist);
+  cursor: default;
 }
 
 .input {
@@ -541,9 +449,15 @@ svg.px {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 3px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.find-label {
+  font-size: 15px;
 }
 .result {
+  flex: none;
   min-height: 44px;
   padding: 8px 12px;
   border: 2px solid var(--paper-line);
@@ -558,45 +472,8 @@ svg.px {
   border-color: var(--grass);
 }
 .empty {
+  margin: 0;
   font-size: 15px;
-  color: var(--ink-soft);
-}
-
-.bag-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 8px 14px;
-  border: 2px solid var(--paper-line);
-  background: var(--paper-bright);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  width: 100%;
-}
-.bag-item .txt {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.bag-item .name {
-  font-size: 17px;
-  font-weight: 700;
-}
-.bag-item .sub {
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-.bag-item .meta {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-}
-.bag-item[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Desktop side panel */
@@ -610,9 +487,8 @@ svg.px {
 }
 .panel-title {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--paper);
 }
 .shot-list {
@@ -625,16 +501,16 @@ svg.px {
 .shot {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 4px 0;
-  border-bottom: 2px dashed var(--paper-line);
+  gap: 10px;
+  min-height: 42px;
+  padding: 5px 0;
+}
+.shot + .shot {
+  border-top: 2px dashed color-mix(in srgb, currentColor 25%, transparent);
 }
 .shot .n {
-  width: 24px;
+  width: 28px;
   flex: none;
-  font-family: var(--font-display);
-  font-size: 17px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -643,164 +519,14 @@ svg.px {
   min-width: 0;
   font-size: 16px;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
-.lie {
+.shot .lie {
   flex: none;
-  padding: 4px 6px 3px;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  font-size: 14px;
 }
-.lie.fairway {
-  background: var(--fairway);
-  color: var(--ink);
-}
-.lie.rough {
-  background: var(--grass);
-  color: #fff;
-}
-.lie.bunker {
-  background: var(--sand);
-  color: var(--ink);
-}
-.lie.holed {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-/* ===== Holed overlay ===== */
-.holed {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  background: var(--night);
-  overflow-y: auto;
-  animation: fadeIn 200ms steps(2, end) both;
-}
-.holed-inner {
-  position: relative;
-  width: 100%;
-  max-width: 520px;
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 16px 24px 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.confetti {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.confetti span {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  animation: confettiFall 1400ms steps(12, end) both;
-}
-.holed-head {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-right: -12px;
-}
-.holed-head span {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--mist);
-}
-.cup {
-  position: relative;
-  width: 90px;
-  height: 70px;
-  margin-top: 56px;
-}
-.cup .dropball {
-  position: absolute;
-  left: 40px;
-  top: 47px;
-  width: 10px;
-  height: 10px;
-  background: #fff;
-  box-shadow: 0 0 0 2px var(--ink);
-  animation: ballDrop 520ms steps(6, end) 100ms both;
-}
-.result-word {
-  margin: 24px 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(48px, 14vw, 60px);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--sand);
-  text-shadow: 4px 4px 0 var(--shadow);
-  letter-spacing: 2px;
-  text-align: center;
-}
-.result-sub {
-  margin: 16px 0 0;
-  font-size: 17px;
-  color: var(--mist-light);
-  font-variant-numeric: tabular-nums;
-}
-.squares {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 28px;
-}
-.squares span {
-  width: 24px;
-  height: 24px;
-}
-.sq-fairway {
-  background: var(--fairway);
-}
-.sq-rough {
-  background: var(--grass);
-  box-shadow: inset 0 0 0 3px var(--outline);
-}
-.sq-bunker {
-  background: var(--sand);
-}
-.sq-holed {
-  background: var(--flag);
-}
-.sq-out_of_bounds {
-  background: #b23b2b;
-}
-.holed-note {
-  margin: 20px 0 0;
-  max-width: 320px;
-  text-align: center;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--mist-light);
-}
-.scorecard {
-  align-self: stretch;
-  margin-top: 24px;
-  padding: 4px 16px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--frame);
-}
-.holed-actions {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 32px;
-}
-.two-up {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.shot svg {
+  flex: none;
 }
 
 /* ===== Animations ===== */
@@ -829,35 +555,25 @@ svg.px {
     transform: translateX(-3px);
   }
 }
-@keyframes ballDrop {
+/* The struck ball: up fast, hang, down, one small bounce. */
+@keyframes flight-arc {
   0% {
-    transform: translateY(-64px);
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
   }
-  70% {
+  44% {
+    transform: translateY(-50px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  84% {
     transform: translateY(0);
   }
-  85% {
+  92% {
     transform: translateY(-6px);
   }
   100% {
     transform: translateY(0);
   }
-}
-@keyframes confettiFall {
-  0% {
-    transform: translateY(-30px);
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(340px);
-    opacity: 0;
-  }
-}
-.anim-pop {
-  animation: pop 420ms steps(4, end) both;
 }
 .anim-slide {
   animation: slideIn 180ms steps(3, end) both;
@@ -871,11 +587,7 @@ svg.px {
   .play {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto auto;
-  }
-  .course-head {
-    grid-column: 1 / -1;
-    padding: 16px 24px 12px;
+    grid-template-rows: auto 1fr;
   }
   .play-body {
     grid-column: 1;
@@ -894,14 +606,20 @@ svg.px {
   .aside {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 24px;
     grid-column: 2;
     grid-row: 2;
     align-self: start;
     /* Stays beside the article as the page scrolls natively; offset clears the sticky course bar. */
     position: sticky;
-    top: 132px;
+    top: 200px;
     padding: 24px 4px 28px 12px;
+  }
+  .tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .aside .results {
+    max-height: max(220px, calc(100vh - 640px));
   }
   .phone-only {
     display: none !important;

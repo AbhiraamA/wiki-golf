@@ -1,4 +1,4 @@
-<svg class="px" width="18" height="18" viewBox="0 0 10 10" aria-hidden="true" fill="#DCEBD8">
+<svg class="px" width="18" height="18" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor">
   <rect x="2" y="0" width="4" height="1" /><rect x="1" y="1" width="1" height="1" /><rect
     x="6"
     y="1"

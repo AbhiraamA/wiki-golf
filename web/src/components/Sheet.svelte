@@ -11,6 +11,7 @@
   let { title, onclose, children }: Props = $props();
 
   const titleId = $props.id();
+  let panel: HTMLDivElement | undefined = $state();
   let closeBtn: HTMLButtonElement | undefined = $state();
 
   $effect(() => {
@@ -21,6 +22,18 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') onclose();
+    if (e.key !== 'Tab' || !panel) return;
+    // Keep keyboard focus inside the sheet while it is open.
+    const items = panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]');
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
   }
 
   function onBackdrop(e: MouseEvent) {
@@ -32,7 +45,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={onBackdrop}>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} bind:this={panel}>
     <div class="sheet-head">
       <h2 id={titleId}>{title}</h2>
       <button
@@ -63,15 +76,32 @@
     width: 100%;
     max-width: 560px;
     margin: 0 auto;
-    max-height: 78%;
+    max-height: 86%;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px 16px 28px;
+    padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    animation: sheet-up 180ms steps(4, end) both;
     background: var(--paper);
     color: var(--ink);
     box-shadow: 0 -4px 0 0 var(--shadow);
     overflow-y: auto;
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+  @media (min-width: 1024px) {
+    .backdrop {
+      justify-content: center;
+    }
+    .sheet {
+      box-shadow: var(--frame);
+      padding-bottom: 24px;
+    }
   }
   .sheet-head {
     display: flex;

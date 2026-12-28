@@ -54,7 +54,9 @@ describe('parseArticle', () => {
 
   it('surfaces infobox and navbox links separately', () => {
     expect(m.quickFacts).toEqual(['Cephalopod']);
-    expect(m.moreLinks).toEqual(['Nautilus']);
+    expect(m.moreLinks.slice(0, 1)).toEqual(['Nautilus']);
+    // Links in dropped parts stay reachable: the shortest route may run through them.
+    expect(m.moreLinks).toEqual(['Nautilus', 'Caption_Link', 'Hidden']);
   });
 
   it('lists every playable link once, in reading order', () => {
@@ -65,8 +67,32 @@ describe('parseArticle', () => {
       'Intelligence',
       'Cephalopod',
       'Nautilus',
+      'Caption_Link',
+      'Hidden',
     ]);
-    expect(m.allLinks).not.toContain('Hidden');
-    expect(m.allLinks).not.toContain('Caption_Link');
+  });
+});
+
+describe('playable links', () => {
+  const html = `<section>
+    <p>See <a rel="mw:WikiLink" class="new" href="./Gone?action=edit&amp;redlink=1">Gone</a>,
+       <a rel="mw:WikiLink" class="mw-selflink selflink">Here</a>,
+       ${link('User_talk:Someone', 'talk')} and ${link('Real', 'real')}.</p>
+    <ul><li>${link('In_List', 'in a list')}</li></ul>
+    <table><tr><td>${link('In_Table', 'in a table')}</td></tr></table>
+  </section>`;
+  const m = parseArticle(html, 'Here');
+
+  it('never offers red links, self links or talk pages', () => {
+    expect(m.allLinks).not.toContain('Gone');
+    expect(m.allLinks).not.toContain('Here');
+    expect(m.allLinks).not.toContain('User_talk:Someone');
+    expect(text(m.lead[0]!)).toContain('See Gone, Here');
+  });
+
+  it('keeps list items as text and table links under More links', () => {
+    expect(text(m.lead[1]!)).toBe('• in a list');
+    expect(m.moreLinks).toEqual(['In_Table']);
+    expect(m.allLinks).toEqual(['Real', 'In_List', 'In_Table']);
   });
 });

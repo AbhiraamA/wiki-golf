@@ -14,12 +14,17 @@
   if (auto === 'play' || auto === 'holed') {
     void game.autoplay(auto);
   } else {
+    game.syncFromUrl();
     void game.init();
   }
 </script>
 
+<svelte:window onpopstate={() => game.syncFromUrl()} onfocus={() => game.refreshDay()} />
+
 <main>
-  {#if game.screen === 'play'}
+  {#if game.screen === 'holed'}
+    <Holed {game} />
+  {:else if game.screen === 'play'}
     <Play {game} />
   {:else if game.view === 'archive'}
     <Archive {game} />
@@ -31,10 +36,6 @@
     <Tee {game} />
   {/if}
 </main>
-
-{#if game.screen === 'holed'}
-  <Holed {game} />
-{/if}
 
 <style>
   main {
