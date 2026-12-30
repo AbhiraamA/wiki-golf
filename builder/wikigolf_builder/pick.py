@@ -20,7 +20,7 @@ from .bfs import distances_to
 from .config import HOLE_EPOCH, MAX_DISTANCE, PAR_RANGES, PickSettings
 from .graph import Graph
 from .themes import Theme
-from .verify import first_broken_edge
+from .verify import PageGone, first_broken_edge
 
 
 @dataclass
@@ -84,6 +84,18 @@ def par_for(date: str) -> int:
     return random.Random(date).randint(lo, hi)
 
 
+def fallback_pars(date: str) -> list[int]:
+    """Pars to try in order: the day's drawn par, the rest of its range, then one easier.
+
+    Long holes are scarce: few well-linked starts sit 6 clicks from a famous target. A slightly
+    shorter hole beats a day with none, and retrying the same dump would fail the same way.
+    """
+    lo, hi = PAR_RANGES[dt.date.fromisoformat(date).weekday()]
+    drawn = par_for(date)
+    rest = [p for p in range(hi, lo - 1, -1) if p != drawn]
+    return [drawn, *rest, lo - 1]
+
+
 def hole_number(date: str, epoch: str = HOLE_EPOCH) -> int:
     return (dt.date.fromisoformat(date) - dt.date.fromisoformat(epoch)).days + 1
 
@@ -136,9 +148,10 @@ class Picker:
         self.langlink_thresh = fame_threshold(g.langlinks, settings.target_langlink_fraction)
         self.target_ok = ~excluded & (g.langlinks >= self.langlink_thresh)
         # Starts only need to be readable: the light `excluded` filter (stub/list/year/music/
-        # Olympics) is the whole bar, with no fame requirement.
-        self.start_ok = ~excluded
+        # Olympics), plus enough links that the opening shot is a real choice. No fame requirement.
+        self.start_ok = ~excluded & (np.diff(g.fwd_off) >= settings.min_start_links)
         self.removed_edges: list[tuple[int, int]] = []
+        self.removed_pages = 0
 
     def fame_summary(self) -> str:
         views = (
@@ -211,16 +224,25 @@ class Picker:
                 return found[0], t, dist, found[1]
         return None
 
-    def _verify(self, route: list[int]) -> tuple[int, int] | None:
+    def _route_ok(self, route: list[int], date: str) -> bool:
+        """Check a route against the live HTML. On a problem, fix the graph so a retry avoids it."""
         if self.fetch_html is None:
-            return None
-        return first_broken_edge(route, self.g.rev_ids, self.g.title_to_idx, self.fetch_html)
-
-    def _drop(self, broken: tuple[int, int], date: str) -> None:
+            return True
         # No titles in the log: build output is public (see render_summary).
+        try:
+            broken = first_broken_edge(route, self.g.rev_ids, self.g.title_to_idx, self.fetch_html)
+        except PageGone as gone:
+            self.log(f"  {date}: a page on the route no longer exists; dropped, retrying")
+            self.start_ok[gone.idx] = self.target_ok[gone.idx] = False
+            self.g.remove_page(gone.idx)
+            self.removed_pages += 1
+            return False
+        if broken is None:
+            return True
         self.log(f"  {date}: a route link was missing from the page HTML; dropped, retrying")
         self.g.remove_edge(*broken)
         self.removed_edges.append(broken)
+        return False
 
     def _finish(self, date, d, start, target, dist, route, badge) -> Hole:
         self.history.add(date, self.g.titles[start], self.g.titles[target])
@@ -245,24 +267,25 @@ class Picker:
         return idx
 
     def pick(self, date: str) -> Hole | None:
-        """A regular hole: famous target, well-known start, at the day's par."""
-        par = par_for(date)
-        d = par - 1
+        """A regular hole: famous target, readable start, at the day's par if one exists."""
         rng = random.Random(f"{date}|{self.g.snap}")
         cands = [int(i) for i in np.flatnonzero(self.target_ok) if self._fresh_target(int(i), date)]
         rng.shuffle(cands)
         # The pageview floor needs a network call each, so apply it only to the day's shortlist.
         cands = [i for i in cands[: self.s.candidates_per_day] if self._famous_enough(i)]
+        pars = fallback_pars(date)
         for _ in range(self.s.max_verify_attempts):
-            cand = self._one_candidate(cands, [d], date, rng)
+            cand = self._one_candidate(cands, [pars[0] - 1], date, rng)
+            while cand is None and len(pars) > 1:
+                pars.pop(0)
+                self.log(f"{date}: no hole at the drawn par; trying par {pars[0]}")
+                cand = self._one_candidate(cands, [pars[0] - 1], date, rng)
             if cand is None:
                 return None
             start, target, dist, used_d = cand
             route = shortest_route(self.g, start, dist)
-            broken = self._verify(route)
-            if broken is None:
+            if self._route_ok(route, date):
                 return self._finish(date, used_d, start, target, dist, route, None)
-            self._drop(broken, date)
         return None
 
     def pick_themed(self, date: str, theme: Theme) -> Hole | None:
@@ -294,10 +317,8 @@ class Picker:
             if used_d != d0:
                 self.log(f"{date}: widened themed hole to par {used_d + 1} to fit a start")
             route = shortest_route(self.g, start, dist)
-            broken = self._verify(route)
-            if broken is None:
+            if self._route_ok(route, date):
                 return self._finish(date, used_d, start, target, dist, route, badge)
-            self._drop(broken, date)
         return None
 
 

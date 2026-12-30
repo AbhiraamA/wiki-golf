@@ -62,6 +62,13 @@ class Graph:
         seg = self.rev_tgt[a:b]
         seg[seg == u] = -1
 
+    def remove_page(self, idx: int) -> None:
+        """Drop every link into a page, so no route can pass through it or end on it."""
+        a, b = self.rev_off[idx], self.rev_off[idx + 1]
+        for u in self.rev_tgt[a:b].tolist():
+            if u >= 0:
+                self.remove_edge(u, idx)
+
 
 def _resolve_ids(page_ids: np.ndarray, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(idx positions, mask) for the page_ids that are articles. page_ids must be sorted."""

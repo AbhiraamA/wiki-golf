@@ -11,6 +11,8 @@ import sys
 import time
 from pathlib import Path
 
+import requests
+
 from . import dumps, export, net
 from .bfs import distances_to
 from .config import BLOCKLIST_PATH, wiki_settings
@@ -57,14 +59,19 @@ def date_range(start: str, days: int) -> list[str]:
     return [(d0 + dt.timedelta(days=i)).isoformat() for i in range(days)]
 
 
-def resolve_start(start: str, index: dict) -> str:
-    if start != "auto":
-        dt.date.fromisoformat(start)
-        return start
-    tomorrow = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=1)
-    dates = [dt.date.fromisoformat(e["date"]) for e in index.get("holes", [])]
-    nxt = max(dates) + dt.timedelta(days=1) if dates else tomorrow
-    return max(nxt, tomorrow).isoformat()
+def utc_today() -> dt.date:
+    return dt.datetime.now(dt.UTC).date()
+
+
+def dates_to_build(start: str, days: int, index: dict) -> list[str]:
+    """Dates in the window that have no hole yet.
+
+    "auto" starts the window today, so a gap left by a failed build is filled by the next one, and
+    running it more often than needed is harmless.
+    """
+    first = utc_today().isoformat() if start == "auto" else start
+    have = {e["date"] for e in index.get("holes", [])}
+    return [d for d in date_range(first, days) if d not in have]
 
 
 def parse_overrides(pairs: list[str], base):
@@ -100,9 +107,7 @@ def build(args: argparse.Namespace) -> int:
     else:
         index = {"holes": []}
 
-    start = resolve_start(args.start, index)
-    have = {e["date"] for e in index.get("holes", [])}
-    dates = [d for d in date_range(start, args.days) if d not in have]
+    dates = dates_to_build(args.start, args.days, index)
     skipped = args.days - len(dates)
     if skipped:
         log(f"Skipping {skipped} date(s) that already have holes")
@@ -159,9 +164,16 @@ def build(args: argparse.Namespace) -> int:
     holes, missing = [], []
     for date in dates:
         theme = theme_for(date, themes)
-        hole = picker.pick_themed(date, theme) if theme else None
-        if hole is None:
-            hole = picker.pick(date)
+        try:
+            hole = picker.pick_themed(date, theme) if theme else None
+            if hole is None:
+                hole = picker.pick(date)
+        except (requests.RequestException, RuntimeError) as err:
+            # One date's network trouble must not lose the holes already found. The next build
+            # fills the gap. Only the error type is logged: its text can name a page on the route.
+            log(f"{date}: failed ({type(err).__name__})")
+            missing.append(date)
+            continue
         if hole is None:
             log(f"{date}: no hole found")
             missing.append(date)
@@ -195,6 +207,7 @@ def build(args: argparse.Namespace) -> int:
         holes=holes,
         missing=missing,
         removed=picker.removed_edges,
+        removed_pages=picker.removed_pages,
         sensitive_dropped=picker.sensitive_dropped,
         verified=not args.no_verify,
         timings={
@@ -240,7 +253,7 @@ def upload_all(r2, out: Path, wiki: str, snap: str, snapshot_files, written) -> 
 
 
 def render_summary(
-    g, holes, missing, removed, verified, timings, uploaded, sensitive_dropped=0
+    g, holes, missing, removed, verified, timings, uploaded, sensitive_dropped=0, removed_pages=0
 ) -> str:
     # No titles or routes here: this goes to the public Actions job summary. Owners review the
     # start and target privately with `python -m wikigolf_builder show`.
@@ -253,6 +266,7 @@ def render_summary(
         f"- Peak memory: {peak_memory_mb():,.0f} MB",
         f"- Uploaded to R2: {uploaded}",
         f"- Links dropped after HTML check: {len(removed)}",
+        f"- Deleted pages avoided: {removed_pages}",
         f"- Sensitive targets skipped: {sensitive_dropped}",
         "",
         "Start, target and route are withheld from this public log. Review them with "
@@ -404,6 +418,31 @@ def check(args: argparse.Namespace) -> int:
     return 1 if failing else 0
 
 
+def runway(args: argparse.Namespace) -> int:
+    """Count the days in a row, from today, that players will have an approved hole.
+
+    Fails below --min-days so a scheduled run alerts the owner. Prints dates and counts only.
+    """
+    r2 = open_r2(args.via)
+    index = r2.get_json(index_key(args.wiki)) or {"holes": []}
+    status = {e["date"]: e["status"] for e in index["holes"]}
+    today = utc_today()
+    days = 0
+    while status.get((today + dt.timedelta(days=days)).isoformat()) == "approved":
+        days += 1
+    queued = sum(1 for d, st in status.items() if st == "queued" and d >= today.isoformat())
+    gap = (today + dt.timedelta(days=days)).isoformat()
+    log(f"Approved holes cover the next {days} day(s). First day without one: {gap}.")
+    log(f"Queued holes waiting for review: {queued}.")
+    if days >= args.min_days:
+        return 0
+    if status.get(gap) == "queued":
+        log("Next step: review with `show --status queued` and `check`, then `approve`.")
+    else:
+        log("Next step: run the Build holes workflow, then review and approve.")
+    return 1
+
+
 def approve(args: argparse.Namespace) -> int:
     r2 = open_r2(args.via)
     index = r2.get_json(index_key(args.wiki)) or {"holes": []}
@@ -500,7 +539,9 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help="Build holes from a Wikipedia dump")
     b.add_argument("--wiki", default="simplewiki")
     b.add_argument("--days", type=int, default=30)
-    b.add_argument("--start", default="auto", help="YYYY-MM-DD, or 'auto' (day after last hole)")
+    b.add_argument(
+        "--start", default="auto", help="YYYY-MM-DD, or 'auto' (from today, filling gaps)"
+    )
     b.add_argument("--upload", action="store_true", help="Upload results to R2")
     b.add_argument("--out", default="out")
     b.add_argument("--dump-date", help="Dump folder date YYYYMMDD (default: newest complete)")
@@ -532,6 +573,12 @@ def main(argv: list[str] | None = None) -> int:
     ck.add_argument("--through", help="Only holes up to this date")
     ck.add_argument("--status", choices=["queued", "approved"], help="Only holes with this status")
     ck.set_defaults(func=check)
+
+    rw = sub.add_parser("runway", help="Fail if approved holes are about to run out")
+    rw.add_argument("--wiki", default="simplewiki")
+    rw.add_argument("--via", choices=["wrangler", "keys"], default="wrangler", help="R2 access")
+    rw.add_argument("--min-days", type=int, default=7)
+    rw.set_defaults(func=runway)
 
     a = sub.add_parser("approve", help="Mark queued holes as approved in R2")
     a.add_argument("--wiki", default="simplewiki")

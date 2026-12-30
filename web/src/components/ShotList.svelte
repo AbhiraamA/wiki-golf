@@ -1,27 +1,43 @@
+<!-- The route so far, one row per article. -->
 <script lang="ts">
   import type { Lie } from '@wiki-golf/shared';
+  import LieTile from './LieTile.svelte';
 
-  let { shots }: { shots: { lie: Lie; title: string }[] } = $props();
+  interface Props {
+    start: string;
+    shots: { lie: Lie; title: string }[];
+    penalties?: number;
+  }
+  let { start, shots, penalties = 0 }: Props = $props();
 
   const WORD: Record<Lie, string> = {
-    fairway: 'FAIRWAY',
-    rough: 'ROUGH',
-    bunker: 'BUNKER',
-    holed: 'HOLED',
-    out_of_bounds: 'OOB',
+    fairway: 'Fairway',
+    rough: 'Rough',
+    bunker: 'Bunker',
+    holed: 'Holed',
+    out_of_bounds: 'Out of bounds',
   };
+  const label = (t: string) => t.replace(/_/g, ' ');
 </script>
 
-{#if shots.length === 0}
-  <p class="empty">No shots yet. Tap a green link in the article.</p>
-{:else}
-  <ol class="shot-list">
-    {#each shots as shot, i (i)}
-      <li class="shot">
-        <span class="n">{i + 1}</span>
-        <span class="t">{shot.title.replace(/_/g, ' ')}</span>
-        <span class="lie {shot.lie}">{WORD[shot.lie]}</span>
-      </li>
-    {/each}
-  </ol>
-{/if}
+<ol class="shot-list">
+  <li class="shot">
+    <span class="n">Tee</span>
+    <span class="t">{label(start)}</span>
+  </li>
+  {#each shots as shot, i (i)}
+    <li class="shot">
+      <span class="n">{i + 1}</span>
+      <span class="t">{label(shot.title)}</span>
+      <span class="lie">{WORD[shot.lie]}</span>
+      <LieTile lie={shot.lie} size={30} />
+    </li>
+  {/each}
+  {#if penalties > 0}
+    <li class="shot">
+      <span class="n">+{penalties}</span>
+      <span class="t">{penalties === 1 ? 'Caddie hint' : 'Caddie hints'}</span>
+      <LieTile lie="penalty" size={30} />
+    </li>
+  {/if}
+</ol>

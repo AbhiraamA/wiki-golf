@@ -1,0 +1,30 @@
+name: Hole runway
+
+# Fails, which emails the owner, when fewer than 7 days of approved holes are left. Built holes stay
+# queued until the owner approves them, so a green build alone doesn't mean players have a hole.
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WIKI: ${{ vars.HOLES_WIKI || 'simplewiki' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: builder/pyproject.toml
+      - run: pip install -e ./builder
+      - run: python -m wikigolf_builder runway --wiki "$WIKI" --via keys --min-days 7

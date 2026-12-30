@@ -3,6 +3,7 @@
 
   let { game, autofocus = false }: { game: Game; autofocus?: boolean } = $props();
 
+  const inputId = $props.id();
   let query = $state('');
   let input: HTMLInputElement | undefined = $state();
 
@@ -14,27 +15,43 @@
     }),
   );
 
+  // A search belongs to the page it was typed on.
+  $effect(() => {
+    void game.pageSeq;
+    query = '';
+  });
+
   $effect(() => {
     if (autofocus) input?.focus();
   });
 </script>
 
-<label class="panel-title" for="find-input">Find a link</label>
+<label class="find-label" for={inputId}>
+  Search the {links.length} links on this page (free)
+</label>
 <input
   bind:this={input}
-  id="find-input"
+  id={inputId}
+  name="find-link"
   class="input"
   type="search"
-  placeholder="Type part of a name"
+  placeholder="Type part of a name…"
   autocomplete="off"
   bind:value={query}
 />
-<div class="results">
+<div class="results" role="group" aria-label="Matching links">
   {#if matches.length === 0}
-    <p class="empty">No links on this page match.</p>
+    <p class="empty">No link on this page matches “{query.trim()}”.</p>
   {:else}
     {#each matches as t (t)}
-      <button type="button" class="result" disabled={game.busy} onclick={() => game.playLink(t)}>
+      <button
+        type="button"
+        class="result"
+        disabled={game.busy}
+        class:hint={t === game.hint}
+        class:loading={game.pending === t}
+        onclick={() => game.playLink(t)}
+      >
         {t.replace(/_/g, ' ')}
       </button>
     {/each}

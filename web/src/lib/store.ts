@@ -66,3 +66,57 @@ export function toStored(date: string, holeNo: number, result: RoundResult): Sto
     shots: (result.shots ?? []).map((sh) => ({ lie: sh.lie, title: sh.toTitle })),
   };
 }
+
+// ---- Rounds in progress -----------------------------------------------------
+
+const ACTIVE_KEY = 'wikigolf-active-v1';
+
+/** What the browser needs to pick a round back up after a refresh. The page itself is refetched. */
+export interface ActiveRound {
+  roundId: string;
+  date: string;
+  ranked: boolean;
+  practice: boolean;
+  page: { idx: number; title: string };
+  toPin: number;
+  toPinStack: number[];
+  strokes: number;
+  shotNo: number;
+  shots: { lie: import('@wiki-golf/shared').Lie; title: string }[];
+  mulliganLeft: boolean;
+}
+
+function readActive(): Record<string, ActiveRound> {
+  try {
+    const raw = localStorage.getItem(ACTIVE_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, ActiveRound>;
+  } catch {
+    /* storage unavailable */
+  }
+  return {};
+}
+
+function writeActive(all: Record<string, ActiveRound>): void {
+  try {
+    localStorage.setItem(ACTIVE_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable: a refresh loses the round, as before */
+  }
+}
+
+export function activeRound(date: string): ActiveRound | null {
+  return readActive()[date] ?? null;
+}
+
+/** Save a round in progress. Only the most recent few hole dates are kept. */
+export function saveActive(r: ActiveRound): void {
+  const all = { ...readActive(), [r.date]: r };
+  const keep = Object.keys(all).sort().reverse().slice(0, 10);
+  if (!keep.includes(r.date)) keep.push(r.date);
+  writeActive(Object.fromEntries(keep.flatMap((d) => (all[d] ? [[d, all[d]]] : []))));
+}
+
+export function clearActive(date: string): void {
+  const { [date]: _gone, ...rest } = readActive();
+  writeActive(rest);
+}

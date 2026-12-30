@@ -178,3 +178,27 @@ def test_clear_deletes_wiki_holes(monkeypatch):
     assert not any(k.startswith("simplewiki/") for k in store.objects)
     assert "enwiki/holes/2026-12-07.json" in store.objects
     assert "snapshots/simplewiki-20261101/meta.json" in store.objects
+
+
+def test_runway_counts_approved_days_from_today(monkeypatch, capsys):
+    import datetime as dt
+
+    from wikigolf_builder import cli
+
+    index = {
+        "holes": [
+            {"date": "2026-12-27", "status": "approved"},
+            {"date": "2026-12-28", "status": "approved"},
+            {"date": "2026-12-29", "status": "approved"},
+            {"date": "2026-12-30", "status": "queued", "start": "Secret", "target": "Secret"},
+            {"date": "2026-12-31", "status": "approved"},
+        ]
+    }
+    r2 = FakeR2({"simplewiki/holes/index.json": json.dumps(index).encode()})
+    monkeypatch.setattr(cli, "open_r2", lambda via: r2)
+    monkeypatch.setattr(cli, "utc_today", lambda: dt.date(2026, 12, 28))
+    assert main(["runway", "--min-days", "2"]) == 0
+    assert main(["runway", "--min-days", "3"]) == 1
+    out = capsys.readouterr().out
+    assert "next 2 day(s). First day without one: 2026-12-30" in out
+    assert "waiting for review: 1" in out and "Secret" not in out

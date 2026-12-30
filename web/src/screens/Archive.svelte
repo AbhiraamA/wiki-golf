@@ -1,7 +1,7 @@
 <script lang="ts">
   import { weekday, type HoleInfo } from '@wiki-golf/shared';
   import { api } from '../lib/api';
-  import { pastDates } from '../lib/dates';
+  import { pastDates, shortDate } from '../lib/dates';
   import type { Game } from '../lib/game.svelte';
   import { savedResult, type StoredResult } from '../lib/store';
 
@@ -34,18 +34,16 @@
 <section class="screen subpage" aria-labelledby="ar-title">
   <header class="subbar">
     <button class="btn-ghost back" type="button" onclick={() => game.closeView()}>← Back</button>
-    <h1 id="ar-title">Archive</h1>
+    <h1 id="ar-title">Past holes</h1>
   </header>
 
   <div class="subbody">
-    <p class="muted intro">
-      Past holes. Each one plays as a practice round and won’t affect your streak.
-    </p>
+    <p class="muted intro">These are practice rounds, so they won’t affect your streak.</p>
 
     {#if loading}
       <p class="muted">Loading past holes…</p>
     {:else if entries.length === 0}
-      <p class="muted">No past holes yet — check back after the first day.</p>
+      <p class="muted">No past holes yet. The first one appears here tomorrow.</p>
     {:else}
       <ul class="list">
         {#each entries as e (e.date)}
@@ -53,18 +51,18 @@
             <button class="row" type="button" onclick={() => game.playDate(e.date)}>
               <span class="meta">
                 <span class="no">#{e.hole.holeNo}</span>
-                <span class="day">{weekday(e.date)}</span>
-                <span class="par">PAR {e.hole.par}</span>
+                <span class="day">{weekday(e.date)}, {shortDate(e.date)}</span>
+                <span class="par">Par {e.hole.par}</span>
               </span>
               <span class="route">
-                {e.hole.start.title.replace(/_/g, ' ')} → {e.hole.target.title.replace(/_/g, ' ')}
+                {e.hole.start.title.replace(/_/g, ' ')} to {e.hole.target.title.replace(/_/g, ' ')}
               </span>
               <span class="status">
                 {#if e.result}
                   <span class="word">{e.result.word}</span>
                   <span class="muted">{e.result.strokes} on par {e.result.par}</span>
                 {:else}
-                  <span class="muted">Play ›</span>
+                  <span class="muted">Not played yet</span>
                 {/if}
               </span>
             </button>
@@ -115,7 +113,6 @@
     display: flex;
     align-items: baseline;
     gap: 10px;
-    font-family: var(--font-display);
     font-size: 14px;
   }
   .meta .par {
@@ -123,7 +120,8 @@
     color: var(--sand);
   }
   .route {
-    font-size: 15px;
+    font-size: 18px;
+    font-weight: 700;
     line-height: 1.3;
   }
   .status {

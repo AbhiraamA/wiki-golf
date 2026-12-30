@@ -1,60 +1,52 @@
 <script lang="ts">
   import ArticleCard from '../components/ArticleCard.svelte';
   import Bag from '../components/Bag.svelte';
+  import CaddieSheet from '../components/CaddieSheet.svelte';
   import CourseBar from '../components/CourseBar.svelte';
   import LinkResults from '../components/LinkResults.svelte';
   import Sheet from '../components/Sheet.svelte';
   import ShotList from '../components/ShotList.svelte';
-  import BagIcon from '../components/icons/BagIcon.svelte';
   import FindIcon from '../components/icons/FindIcon.svelte';
   import type { Game } from '../lib/game.svelte';
 
   let { game }: { game: Game } = $props();
 
-  let sheet = $state<'find' | 'bag' | null>(null);
+  let sheet = $state<'find' | 'caddie' | null>(null);
 
-  // Any new page or finish closes the open phone sheet.
-  let lastSeq = -1;
+  // Playing a link closes the search, so the shot itself is on show.
   $effect(() => {
-    if (game.pageSeq !== lastSeq) {
-      lastSeq = game.pageSeq;
-      sheet = null;
-    }
-    if (game.screen !== 'play') sheet = null;
+    if (game.pending) sheet = null;
   });
 </script>
 
-<section class="screen play" aria-label={`Playing hole ${game.hole?.holeNo}`}>
-  <div class="progress" class:on={game.busy} aria-hidden="true"></div>
+<section class="screen play" aria-label="Your round">
   <CourseBar {game} />
 
   <div class="play-body">
     <ArticleCard {game} />
     <div class="dock">
-      <button class="find-btn" type="button" onclick={() => (sheet = 'find')}>
+      <button type="button" class="tool find" onclick={() => (sheet = 'find')}>
         <FindIcon />
-        Find a link
+        <span class="tool-name">Find a link</span>
+        <span class="tool-note">Free</span>
       </button>
-      <button
-        class="bag-btn"
-        type="button"
-        aria-label="Open your bag: mulligan and caddie"
-        onclick={() => (sheet = 'bag')}
-      >
-        <BagIcon />
-      </button>
+      <Bag {game} oncaddie={() => (sheet = 'caddie')} />
     </div>
   </div>
 
   <aside class="aside" aria-label="Tools">
-    <section class="panel"><LinkResults {game} /></section>
+    <div class="tools"><Bag {game} oncaddie={() => (sheet = 'caddie')} /></div>
     <section class="panel">
-      <h2 class="panel-title">Your bag</h2>
-      <Bag {game} />
+      <h2 class="panel-title">Find a link</h2>
+      <LinkResults {game} />
     </section>
     <section class="panel">
-      <h2 class="panel-title">Shots</h2>
-      <ShotList shots={game.shots} />
+      <h2 class="panel-title">Your route</h2>
+      <ShotList
+        start={game.hole?.start.title ?? ''}
+        shots={game.shots}
+        penalties={game.penalties}
+      />
     </section>
   </aside>
 </section>
@@ -65,10 +57,6 @@
       <LinkResults {game} autofocus />
     </Sheet>
   </div>
-{:else if sheet === 'bag'}
-  <div class="phone-only">
-    <Sheet title="Your bag" onclose={() => (sheet = null)}>
-      <Bag {game} />
-    </Sheet>
-  </div>
+{:else if sheet === 'caddie'}
+  <CaddieSheet {game} onclose={() => (sheet = null)} />
 {/if}

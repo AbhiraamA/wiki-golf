@@ -40,6 +40,7 @@ export type ShotError =
   | 'bad_shot_number'
   | 'link_not_on_page'
   | 'unknown_link'
+  | 'page_unavailable'
   | 'impossible_shot';
 
 export interface ShotResult {
@@ -49,6 +50,7 @@ export interface ShotResult {
   holed: boolean;
   done: boolean;
   page: PageRef;
+  html: string | null; // the new page's article; null once holed
 }
 
 export const score = (r: Round): number => r.strokes + r.penalties;
@@ -144,6 +146,10 @@ export async function applyShot(
   const toPage = await pageByIdx(env, meta, toIdx);
   if (!toPage) return { error: 'unknown_link' };
   const holed = toIdx === hole.target.idx;
+  // Fetch the article before recording anything. If Wikipedia has deleted the page since the
+  // snapshot, moving there would strand the player with nothing to tap.
+  const html = holed ? null : await getRevisionHtml(env, toPage.revId);
+  if (!holed && html === null) return { error: 'page_unavailable' };
   const newStrokes = round.strokes + 1;
   const newScore = newStrokes + round.penalties;
   const done = holed || newScore >= hole.pickUp;
@@ -162,7 +168,7 @@ export async function applyShot(
     ).bind(toIdx, toPage.title, newStrokes, now, finishedAt, result, round.id),
   ]);
 
-  return { lie, strokes: newScore, toPin: toD, holed, done, page: toPage };
+  return { lie, strokes: newScore, toPin: toD, holed, done, page: toPage, html };
 }
 
 async function replay(
@@ -178,13 +184,15 @@ async function replay(
     title: shot.to_title,
     revId: 0,
   };
+  const holed = shot.to_idx === hole.target.idx;
   return {
     lie: shot.lie,
     strokes: round.strokes + round.penalties,
     toPin: dist[shot.to_idx] ?? 255,
-    holed: shot.to_idx === hole.target.idx,
+    holed,
     done: round.finished_at !== null,
     page,
+    html: holed ? null : await getRevisionHtml(env, page.revId),
   };
 }
 

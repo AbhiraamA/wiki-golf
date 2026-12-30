@@ -27,7 +27,7 @@ const app = new Hono<{ Bindings: Env }>();
 type Ctx = Context<{ Bindings: Env }>;
 
 const bad = (c: Ctx, error: string, status = 400) =>
-  c.json({ error }, status as 400 | 401 | 403 | 404 | 422 | 500);
+  c.json({ error }, status as 400 | 401 | 403 | 404 | 422 | 500 | 503);
 
 async function player(c: Ctx): Promise<string | null> {
   return readPlayerId(c.req.raw, c.env.COOKIE_SECRET);
@@ -97,6 +97,10 @@ app.post('/api/rounds', async (c) => {
   const ctx = await holeContext(c.env, date);
   if (!ctx) return bad(c, 'no_hole', 404);
 
+  // Check the article first: a failed start must not use up the player's one ranked round.
+  const html = await getRevisionHtml(c.env, ctx.hole.start.revId);
+  if (html === null) return bad(c, 'page_unavailable', 503);
+
   let pid = await player(c);
   let setCookie = false;
   if (!pid) {
@@ -108,7 +112,6 @@ app.post('/api/rounds', async (c) => {
     .run();
 
   const round = await createRound(c.env, pid, ctx.hole, Date.now());
-  const html = await getRevisionHtml(c.env, ctx.hole.start.revId);
   if (setCookie) c.header('Set-Cookie', await setCookieHeader(pid, c.env.COOKIE_SECRET));
   return c.json({
     roundId: round.id,
@@ -140,8 +143,7 @@ app.post('/api/rounds/:id/shots', async (c) => {
   );
   if ('error' in out) return bad(c, out.error, 422);
   if (out.done) await recordFinish(c.env, round.id, Date.now());
-  const html = out.holed ? null : await getRevisionHtml(c.env, out.page.revId);
-  return c.json({ ...out, html });
+  return c.json(out);
 });
 
 app.post('/api/rounds/:id/mulligan', async (c) => {

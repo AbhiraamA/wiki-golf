@@ -26,3 +26,20 @@ export function weekStart(date: string): string {
   const dow = (new Date(t).getUTCDay() + 6) % 7; // 0 = Monday
   return iso(t - dow * DAY);
 }
+
+/** e.g. "19 Nov" or "Nov 19", in the player's own locale order. */
+export function shortDate(date: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Time until the player's next local midnight, when the next hole opens: "5 h 12 min". */
+export function untilTomorrow(now: Date = new Date()): string {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.ceil((next.getTime() - now.getTime()) / 60_000));
+  const h = Math.floor(mins / 60);
+  return h > 0 ? `${h} h ${mins % 60} min` : `${mins} min`;
+}
